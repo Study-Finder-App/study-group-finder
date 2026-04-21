@@ -1,0 +1,14 @@
+.venv/
+.env
+backend/database/media/*
+!backend/database/media/.gitkeep
+node_modules/
+dist/
+build/
+*.log
+__pycache__/
+*.pyc
+*.db
+*.sqlite3
+.vscode/
+.DStore

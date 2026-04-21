@@ -1,0 +1,4 @@
+node_modules
+dist
+study_group.db
+.env
