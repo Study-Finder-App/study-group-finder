@@ -38,16 +38,18 @@ class UserRegisterSerializer(serializers.ModelSerializer):
 
         extra_kwargs = {
             'password': {'write_only': True}, #Hides password from client
-            'email': {'required': True, 'allow_blank': False},
+            'first_name': {'required': False, 'allow_blank': True},
+            'last_name': {'required': False, 'allow_blank': True},
+            'email': {'required': False, 'allow_blank': True},
         }
     
     def create(self, validated_data):
         user = User.objects.create_user( #Creates user after validated data is passed
-        first_name=validated_data['first_name'],
-        last_name=validated_data['last_name'],
-        username=validated_data['username'],
-        email=validated_data['email'],
-        password=validated_data['password'],
+            first_name=validated_data.get('first_name', ''),
+            last_name=validated_data.get('last_name', ''),
+            email=validated_data.get('email', ''),
+            username=validated_data['username'],
+            password=validated_data['password'],
         )
         return user
     

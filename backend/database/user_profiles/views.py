@@ -31,9 +31,11 @@ class UserLogin(APIView):
 
                 return Response({
                     'token': token.key,
-                    'user_id': user.id,
-                    'username': user.username,
-                    'email': user.email,
+                    'user': {
+                        'user_id': user.id,
+                        'username': user.username,
+                        'email': user.email,
+                    },
                     }, status=status.HTTP_200_OK)
         
             return Response({'error': 'Invalid Credentials'}, status=status.HTTP_401_UNAUTHORIZED)
@@ -55,9 +57,11 @@ class UserRegister(APIView):
 
             return Response({
                 'token': token.key,
-                'user_id': user.id,
-                'username': user.username,
-                'email': user.email,
+                'user': {
+                    'user_id': user.id,
+                    'username': user.username,
+                    'email': user.email,
+                },
             }, status=status.HTTP_201_CREATED)
         
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
