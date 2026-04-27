@@ -50,7 +50,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, onLogout, setVie
               >
                 <div className="text-right hidden sm:block">
                   <p className="text-sm font-semibold leading-none">{user.username}</p>
-                  <p className="text-xs text-stone-500 mt-1">{user.major || 'No major set'}</p>
+                  <p className="text-xs text-stone-500 mt-1">{user.major_name || 'No major set'}</p>
                 </div>
                 <div className="w-8 h-8 rounded-full bg-stone-200 flex items-center justify-center overflow-hidden border border-stone-300">
                   {user.avatar_url ? (

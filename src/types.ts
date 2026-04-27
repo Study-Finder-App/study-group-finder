@@ -1,8 +1,9 @@
 export interface User {
   id: string;
   username: string;
-  major?: string;
-  courses?: string;
+  major?: number | null;
+  major_name?: string;
+  courses?: number[];
   bio?: string;
   avatar_url?: string;
 }

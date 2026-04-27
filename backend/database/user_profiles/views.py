@@ -4,10 +4,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.authtoken.models import Token
 from django.contrib.auth import authenticate, get_user_model
+from rest_framework.authentication import TokenAuthentication
 from django.db.models.signals import post_save
 from django.dispatch import receiver
-from .models import UserProfiles
-from .serializers import UserRegisterSerializer, LoginSerializer, EditProfileSerializer, ViewProfileSerializer, ViewProfileStrictSerializer, UserProfilesSerializer
+from .models import UserProfiles, UserMajors, UserCourses
+from .serializers import UserRegisterSerializer, LoginSerializer, EditProfileSerializer, ViewProfileSerializer, ViewProfileStrictSerializer, UserProfilesSerializer, UserMajorsSerializer, UserCoursesSerializer
 
 # Create your views here.
 #Login and Register Views:
@@ -123,9 +124,20 @@ class SearchProfiles(generics.ListAPIView):
     queryset = UserProfiles.objects.all()
 
     filter_backends = [filters.SearchFilter]
-    search_fields = ['user__username', 'student_major__major_name', 'student_classes__course_title']
+    search_fields = ['user__username', 'major__major_name', 'courses__course_title']
 
     def get_queryset(self):
         queryset = super().get_queryset()
         return queryset.exclude(user=self.request.user)
 
+#List Majors:
+class MajorsList(generics.ListAPIView):
+    permission_classes = [permissions.AllowAny]
+    serializer_class = UserMajorsSerializer
+    queryset = UserMajors.objects.all()
+
+#List Courses:
+class CoursesList(generics.ListAPIView):
+    permission_classes = [permissions.AllowAny]
+    serializer_class = UserCoursesSerializer
+    queryset = UserCourses.objects.all()

@@ -18,17 +18,17 @@ class UserProfilesSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = UserProfiles
-        fields = ['user', 'avatar', 'bio', 'student_major', 'student_classes']
+        fields = ['user', 'avatar_url', 'bio', 'major', 'courses']
 
 class UserMajorsSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserMajors
-        fields = ['major_name', 'major_department']
+        fields = ['id', 'major_name', 'major_department']
 
 class UserCoursesSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserCourses
-        fields = ['course_prefix', 'course_num', 'course_title']
+        fields = ['id', 'course_prefix', 'course_num', 'course_title']
 
 #Register Serializer:
 class UserRegisterSerializer(serializers.ModelSerializer):
@@ -60,9 +60,12 @@ class LoginSerializer(serializers.Serializer): # We use Serializer since we aren
 
 #Edit Profile Serializer:
 class EditProfileSerializer(serializers.ModelSerializer):
+    major = serializers.PrimaryKeyRelatedField(queryset=UserMajors.objects.all(), required=False, allow_null=True)
+    major_name = serializers.CharField(source='major.major_name', read_only=True)
+    courses = serializers.PrimaryKeyRelatedField(many=True, queryset=UserCourses.objects.all(), required=False)
     class Meta:
         model = UserProfiles
-        fields = ['avatar', 'bio', 'student_major', 'student_classes']
+        fields = ['avatar_url', 'major_name', 'bio', 'major', 'courses']
 
 #View Profile (and other profiles) Serializer:
 class ViewProfileSerializer(serializers.ModelSerializer):
@@ -74,7 +77,7 @@ class ViewProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = UserProfiles
-        fields = ['username', 'first_name', 'last_name', 'email', 'avatar', 'bio', 'student_major', 'student_classes']
+        fields = ['username', 'first_name', 'last_name', 'email', 'avatar_url', 'bio', 'major', 'courses']
 
 class ViewProfileStrictSerializer(serializers.ModelSerializer): #For viewing public profiles.
 
@@ -84,4 +87,4 @@ class ViewProfileStrictSerializer(serializers.ModelSerializer): #For viewing pub
 
     class Meta:
         model = UserProfiles
-        fields = ['username', 'first_name', 'last_name', 'avatar', 'bio', 'student_major', 'student_classes']
+        fields = ['username', 'first_name', 'last_name', 'avatar_url', 'bio', 'major', 'courses']

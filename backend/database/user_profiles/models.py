@@ -6,7 +6,7 @@ from django.db import models
 class User(AbstractUser):
     #Overrides auto generated django user ids with a uuid instead of integers.
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    email = models.EmailField(unique=True, blank=False)
+    email = models.EmailField(unique=True, blank=True)
     
     groups = models.ManyToManyField(
         'auth.Group',
@@ -23,10 +23,10 @@ class User(AbstractUser):
 
 class UserProfiles(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True) #Covers username, first and last name, email, and password, while introducing security measures. Also uses primary key from 'Users' as a PK for this model.
-    avatar = models.ImageField(upload_to='avatars/', blank=True, null=True) #NEEDS MEDIA_ROOT TO BE APPLIED IN SETTINGS
+    avatar_url = models.CharField(blank=True, null=True)
     bio = models.TextField()
-    student_major = models.ForeignKey('UserMajors', on_delete=models.SET_NULL, null=True)
-    student_classes = models.ManyToManyField('UserCourses')
+    major = models.ForeignKey('UserMajors', on_delete=models.SET_NULL, null=True, blank=True)
+    courses = models.ManyToManyField('UserCourses', blank=True)
 
     def __str__(self):
         return f"{self.user.username} - {self.user.id}"
