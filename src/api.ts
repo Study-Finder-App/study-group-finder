@@ -10,8 +10,10 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token'); 
+  console.log("Interceptor checking for token:", token);
   if (token) {
     config.headers.Authorization = `Token ${token}`;
+    console.log("Header set to:", config.headers.Authorization);
   }
   return config;
 });
