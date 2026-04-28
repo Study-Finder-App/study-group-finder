@@ -12,7 +12,7 @@ class UserSerializer(serializers.ModelSerializer):
         }
 
 class UserProfilesSerializer(serializers.ModelSerializer):
-    user = UserSerializer(read_only=True)  
+    user = UserSerializer(read_only=True) 
     # Also might keep this (replaces user 
     # attribute with full object of abstract user instead of just user id)
 

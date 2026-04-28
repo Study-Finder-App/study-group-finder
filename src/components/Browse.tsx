@@ -2,16 +2,34 @@ import React, { useState, useEffect } from 'react';
 import type { User, Group } from '../types';
 import { Search, Users, Plus, ArrowRight, User as UserIcon } from 'lucide-react';
 import { motion } from 'framer-motion';
+import api from '../api';
 
 interface BrowseProps {
   onSelectGroup: (id: string) => void;
 }
 
+export interface UserAccount {
+  username: string;
+  email?: string;
+  
+}
+
+export interface UserProfile {
+  id: number;
+  user: UserAccount;
+  avatar_url: string;
+  bio: string;
+  major: number;
+  courses: number[];
+}
+
 export const Browse: React.FC<BrowseProps> = ({ onSelectGroup }) => {
+  const [allMajors, setAllMajors] = useState<any[]>([]);
+  const [allCourses, setAllCourses] = useState<any[]>([]);
   const [tab, setTab] = useState<'groups' | 'users'>('groups');
   const [search, setSearch] = useState('');
   const [groups, setGroups] = useState<Group[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
@@ -20,17 +38,26 @@ export const Browse: React.FC<BrowseProps> = ({ onSelectGroup }) => {
   const fetchData = async () => {
     setLoading(true);
     try {
+      // 1. Fetch the reference lists (only if they are empty)
+      if (allMajors.length === 0) {
+        const [majorsRes, coursesRes] = await Promise.all([
+          api.get('/users/majors/'),
+          api.get('/users/courses/')
+        ]);
+        setAllMajors(majorsRes.data);
+        setAllCourses(coursesRes.data);
+      }
+
+      // 2. Fetch the main list
       if (tab === 'groups') {
-        const res = await fetch('/api/groups');
-        const data = await res.json();
-        setGroups(data.groups);
+        const res = await api.get('/studygroups/studygroup_list/'); 
+        setGroups(Array.isArray(res.data) ? res.data : res.data.results);
       } else {
-        const res = await fetch('/api/users');
-        const data = await res.json();
-        setUsers(data.users);
+        const res = await api.get('/users/search_profile/');
+        setUsers(Array.isArray(res.data) ? res.data : res.data.results);
       }
     } catch (err) {
-      console.error(err);
+      console.error("Error fetching data:", err);
     } finally {
       setLoading(false);
     }
@@ -44,33 +71,47 @@ export const Browse: React.FC<BrowseProps> = ({ onSelectGroup }) => {
     e.preventDefault();
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     try {
-      const res = await fetch('/api/groups', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newGroupName, description: newGroupDesc, creator_id: user.id }),
+      // Switch from fetch to your axios 'api' instance
+      const res = await api.post('/studygroups/studygroup_list/', {
+        title: newGroupName,
+        description: newGroupDesc,
       });
-      const data = await res.json();
-      if (res.ok) {
-        setGroups([...groups, data.group]);
+
+      if (res.status === 201 || res.status === 200) {
+        // Axios puts the response body in .data
+        setGroups([...groups, res.data]); 
         setShowCreate(false);
         setNewGroupName('');
         setNewGroupDesc('');
       }
     } catch (err) {
-      console.error(err);
+      console.error("Create group failed:", err);
     }
   };
 
   const filteredGroups = groups.filter(g => 
-    g.name.toLowerCase().includes(search.toLowerCase()) || 
+    g.title.toLowerCase().includes(search.toLowerCase()) || 
     g.description.toLowerCase().includes(search.toLowerCase())
   );
 
-  const filteredUsers = users.filter(u => 
-    u.username.toLowerCase().includes(search.toLowerCase()) || 
-    (u.major && u.major.toLowerCase().includes(search.toLowerCase())) ||
-    (u.courses && u.courses.toLowerCase().includes(search.toLowerCase()))
-  );
+  const filteredUsers = users.filter(u => {
+    const searchTerm = search.toLowerCase();
+    
+    // Search by Username
+    const nameMatch = u.user.username.toLowerCase().includes(searchTerm);
+
+    // Search by Major Name
+    const majorName = allMajors.find(m => m.id === u.major)?.major_name || "";
+    const majorMatch = majorName.toLowerCase().includes(searchTerm);
+
+    // Search by Course Titles
+    const courseMatch = u.courses?.some(id => {
+      const course = allCourses.find(c => c.id === id);
+      return course?.course_title.toLowerCase().includes(searchTerm);
+    });
+
+    return nameMatch || majorMatch || courseMatch;
+  });
 
   return (
     <div className="space-y-8">
@@ -128,15 +169,15 @@ export const Browse: React.FC<BrowseProps> = ({ onSelectGroup }) => {
           {tab === 'groups' ? (
             filteredGroups.map(group => (
               <motion.div 
-                key={group.id}
+                key={group.study_group_id}
                 whileHover={{ y: -4 }}
                 className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm hover:shadow-xl hover:shadow-stone-200/50 transition-all group cursor-pointer"
-                onClick={() => onSelectGroup(group.id)}
+                onClick={() => onSelectGroup(group.study_group_id)}
               >
                 <div className="w-12 h-12 bg-stone-100 rounded-xl flex items-center justify-center mb-4 group-hover:bg-stone-900 group-hover:text-white transition-colors">
                   <Users className="w-6 h-6" />
                 </div>
-                <h3 className="text-xl font-bold mb-2">{group.name}</h3>
+                <h3 className="text-xl font-bold mb-2">{group.title}</h3>
                 <p className="text-stone-500 text-sm line-clamp-2 mb-6">{group.description}</p>
                 <div className="flex items-center justify-between pt-4 border-t border-stone-50">
                   <span className="text-xs font-bold text-stone-400 uppercase tracking-wider">Study Group</span>
@@ -147,30 +188,33 @@ export const Browse: React.FC<BrowseProps> = ({ onSelectGroup }) => {
           ) : (
             filteredUsers.map(user => (
               <motion.div 
-                key={user.id}
+                key={user.user.username}
                 whileHover={{ y: -4 }}
                 className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm hover:shadow-xl hover:shadow-stone-200/50 transition-all"
               >
                 <div className="flex items-center gap-4 mb-4">
                   <div className="w-14 h-14 rounded-2xl bg-stone-100 flex items-center justify-center overflow-hidden border border-stone-200">
                     {user.avatar_url ? (
-                      <img src={user.avatar_url} alt={user.username} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      <img src={user.avatar_url} alt={user.user.username} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                     ) : (
                       <UserIcon className="w-6 h-6 text-stone-400" />
                     )}
                   </div>
                   <div>
-                    <h3 className="font-bold text-lg">{user.username}</h3>
-                    <p className="text-stone-500 text-sm">{user.major || 'No major set'}</p>
+                    <h3 className="font-bold text-lg">{user.user.username}</h3>
+                    <p className="text-stone-500 text-sm">{allMajors.find(m => m.id === user.major)?.major_name || 'No major set'}</p>
                   </div>
                 </div>
                 <div className="space-y-3">
                   <div className="flex flex-wrap gap-2">
-                    {user.courses?.split(',').map((c, i) => (
-                      <span key={i} className="px-2 py-1 bg-stone-50 text-stone-600 text-xs font-bold rounded-md border border-stone-100">
-                        {c.trim()}
-                      </span>
-                    ))}
+                    {user.courses?.map((courseId) => {
+                      const course = allCourses.find(c => c.id === courseId);
+                      return (
+                        <span key={courseId} className="px-2 py-1 bg-stone-50 text-stone-600 text-xs font-bold rounded-md border border-stone-100">
+                          {course?.course_title}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
               </motion.div>

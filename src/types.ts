@@ -9,10 +9,10 @@ export interface User {
 }
 
 export interface Group {
-  id: string;
-  name: string;
+  study_group_id: string;
+  title: string;
   description: string;
-  creator_id: string;
+  owner: string;
 }
 
 export interface Message {
