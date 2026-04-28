@@ -156,7 +156,7 @@ export const Profile: React.FC<ProfileProps> = ({ user, onUpdate }) => {
         <div className="pt-16 px-8 pb-12">
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-stone-900">{user.username}</h1>
-            <p className="text-stone-500 font-medium">{user.major || 'Set your major below'}</p>
+            <p className="text-stone-500 font-medium">{user.major_name || 'Set your major below'}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-8">
