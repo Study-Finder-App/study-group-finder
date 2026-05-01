@@ -125,7 +125,19 @@ export const Profile: React.FC<ProfileProps> = ({ user, onUpdate }) => {
     try {
       const res = await api.put('/users/edit_profile/', formData);
       if (res.status === 200 || res.status === 201) {
-        onUpdate(res.data.user || res.data); 
+        
+        // 1. Extract the new data from the response
+        const newProfileData = res.data.user || res.data;
+        
+        // 2. Merge the existing user prop with the new profile data
+        const mergedUser = {
+          ...user,           // Keeps id, username, etc.
+          ...newProfileData  // Overwrites with new bio, courses, major, etc.
+        };
+
+        // 3. Send the fully merged object back to the parent component
+        onUpdate(mergedUser); 
+        
         setMessage('Profile updated successfully!');
       }
     } catch (err: any) {

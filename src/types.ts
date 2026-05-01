@@ -16,12 +16,12 @@ export interface Group {
 }
 
 export interface Message {
-  id: string;
-  group_id: string;
-  user_id: string;
-  username: string;
+  message_id: string;
+  sender: string;
+  study_group: string;
+  time_created: string;
+  time_updated: string;
   content: string;
-  timestamp: string;
 }
 
 export interface WhiteboardShape {

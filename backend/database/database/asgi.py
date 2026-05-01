@@ -8,9 +8,21 @@ https://docs.djangoproject.com/en/6.0/howto/deployment/asgi/
 """
 
 import os
-
 from django.core.asgi import get_asgi_application
+from channels.routing import ProtocolTypeRouter, URLRouter
+from channels.auth import AuthMiddlewareStack
+import study_groups.routing
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'database.settings')
 
-application = get_asgi_application()
+application = ProtocolTypeRouter({
+    # Handle traditional HTTP
+    "http": get_asgi_application(),
+    
+    # Handle WebSocket connections
+    "websocket": AuthMiddlewareStack(
+        URLRouter(
+            study_groups.routing.websocket_urlpatterns
+        )
+    ),
+})

@@ -3,7 +3,7 @@ from rest_framework import generics, status, filters, permissions
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .serializers import CreateListStudyGroupSerializer
+from .serializers import CreateListStudyGroupSerializer, StudyGroupDetailSerializer
 from .models import StudyGroups
 from .permissions import IsCreatorOrReadOnly
 from django.db.models import Q
@@ -29,6 +29,21 @@ class StudyGroupManage(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [permissions.IsAuthenticated, IsCreatorOrReadOnly]
     serializer_class = CreateListStudyGroupSerializer
     queryset = StudyGroups.objects.all()
+
+    def get_serializer_class(self):
+        # Use the detailed version for viewing (GET)
+        if self.request.method == 'GET':
+            return StudyGroupDetailSerializer
+        # Use the original version for updating (PUT/PATCH)
+        return CreateListStudyGroupSerializer
+
+    def perform_update(self, serializer):
+        # Logic to ensure the owner remains correct during updates
+        serializer.save(owner=self.request.user.userprofiles)
+    
+    def perform_create(self, serializer):
+        # This automatically sets the owner to the person sending the request
+        serializer.save(owner=self.request.user.userprofiles)
 
 #View My Studygroups:
 class JoinedStudyGroups(generics.ListAPIView):

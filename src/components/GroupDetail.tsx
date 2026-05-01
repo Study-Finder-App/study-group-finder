@@ -3,6 +3,7 @@ import type { User, Group, Message, WhiteboardShape } from '../types';
 import {Whiteboard} from './Whiteboard';
 import { ArrowLeft, Send, Users, MessageSquare, Layout as LayoutIcon, Bell } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import api from "../api";
 
 interface GroupDetailProps {
   groupId: string;
@@ -26,15 +27,32 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
 
   const fetchData = async () => {
     try {
-      const res = await fetch(`/api/groups/${groupId}`);
-      const data = await res.json();
-      setGroup(data.group);
-      setMembers(data.members);
-      setMessages(data.messages);
-      setShapes(data.whiteboard || []);
-      setIsMember(data.members.some((m: User) => m.id === user.id));
+      setLoading(true);
+      const groupRes = await api.get(`/studygroups/studygroup_list/${groupId}/`);
+      setGroup(groupRes.data);
+      
+      // Check multiple common keys to find the member list
+      const memberList =  
+        groupRes.data.members || 
+        [];
+      
+      setMembers(memberList);
+      
+      const msgRes = await api.get(`/messages/studygroup_list/messages/${groupId}/`);
+      
+      // Fix: Your current code has a small logic error here
+      // You check msgRes.data but then always set msgRes.data.results
+      const messageData = Array.isArray(msgRes.data) 
+        ? msgRes.data 
+        : (msgRes.data.results || []);
+
+      setMessages(messageData); // Use the variable we just checked!
+
+      // Check membership using IDs
+      setIsMember(memberList.some((m: User) => m.id === user.id));
+
     } catch (err) {
-      console.error(err);
+      console.error("Failed to load group data:", err);
     } finally {
       setLoading(false);
     }
@@ -43,12 +61,19 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
   useEffect(() => {
     fetchData();
 
+    // Point this to your Django Channels route (e.g., /ws/chat/groupId/)
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(`${protocol}//${window.location.host}`);
+    // Use the backend host (usually localhost:8000 in dev)
+    const socket = new WebSocket(`${protocol}//localhost:8000/ws/chat/${groupId}/`);
     ws.current = socket;
 
     socket.onopen = () => {
-      socket.send(JSON.stringify({ type: 'join', userId: user.id, groupId }));
+      // Send the join event with the UUID
+      socket.send(JSON.stringify({ 
+        type: 'join', 
+        userId: user.id, 
+        groupId: groupId 
+      }));
     };
 
     socket.onmessage = (event) => {
@@ -103,17 +128,18 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
 
   const handleJoin = async () => {
     try {
-      const res = await fetch(`/api/groups/${groupId}/join`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: user.id }),
-      });
-      if (res.ok) {
+      // Points to your @action(detail=True, methods=['post']) join endpoint
+      const res = await api.post(`/studygroups/studygroup_list/${groupId}/join/`);
+      
+      if (res.status === 200 || res.status === 201) {
         setIsMember(true);
-        setMembers([...members, user]);
+        // Refresh everything to get the updated member list from the server
+        fetchData(); 
+        showNotification("Joined group successfully!");
       }
     } catch (err) {
-      console.error(err);
+      console.error("Error joining group:", err);
+      showNotification("Could not join group. Please try again.");
     }
   };
 
@@ -145,7 +171,7 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-3xl font-bold text-stone-900 tracking-tight">{group.name}</h1>
+            <h1 className="text-3xl font-bold text-stone-900 tracking-tight">{group.title}</h1>
             <p className="text-stone-500 text-sm">{members.length} members • {group.description}</p>
           </div>
         </div>
@@ -182,15 +208,25 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
             {activeTab === 'chat' ? (
               <div className="flex flex-col h-full">
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                  {messages.map((msg) => (
-                    <div key={msg.id} className={`flex flex-col ${msg.user_id === user.id ? 'items-end' : 'items-start'}`}>
+                  {messages.map((msg: any) => (
+                    /* 1. Use message_id for the key. 2. Compare msg.sender to user.username for alignment */
+                    <div key={msg.message_id} className={`flex flex-col ${msg.sender === user.username ? 'items-end' : 'items-start'}`}>
+                      
                       <div className="flex items-center gap-2 mb-1 px-1">
-                        <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">{msg.username}</span>
-                        <span className="text-[10px] text-stone-300">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        {/* 3. Use msg.sender instead of msg.username */}
+                        <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">{msg.sender}</span>
+                        
+                        {/* 4. Use msg.time_created instead of msg.timestamp */}
+                        <span className="text-[10px] text-stone-300">
+                          {new Date(msg.time_created).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
                       </div>
-                      <div className={`max-w-[80%] px-4 py-3 rounded-2xl text-sm font-medium ${msg.user_id === user.id ? 'bg-stone-900 text-white rounded-tr-none' : 'bg-stone-100 text-stone-800 rounded-tl-none'}`}>
+
+                      {/* 5. Compare msg.sender to user.username for the bubble styling */}
+                      <div className={`max-w-[80%] px-4 py-3 rounded-2xl text-sm font-medium ${msg.sender === user.username ? 'bg-stone-900 text-white rounded-tr-none' : 'bg-stone-100 text-stone-800 rounded-tl-none'}`}>
                         {msg.content}
                       </div>
+
                     </div>
                   ))}
                   <div ref={chatEndRef} />
@@ -238,21 +274,31 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
               Members ({members.length})
             </div>
             <div className="space-y-4">
-              {members.map(member => (
-                <div key={member.id} className="flex items-center gap-3 group">
-                  <div className="w-10 h-10 rounded-xl bg-stone-100 flex items-center justify-center overflow-hidden border border-stone-200 group-hover:border-stone-400 transition-colors">
-                    {member.avatar_url ? (
-                      <img src={member.avatar_url} alt={member.username} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                    ) : (
-                      <span className="text-stone-400 font-bold text-sm">{member.username[0].toUpperCase()}</span>
-                    )}
+              {members.map((member: any) => {
+                // Safely determine if member is an object or just an ID from the backend
+                const isObject = typeof member === 'object' && member !== null;
+                const username = isObject && member.username ? member.username : `User ${isObject ? member.id : member}`;
+                const initial = username[0] ? username[0].toUpperCase() : '?';
+                const memberId = isObject ? member.id : member;
+
+                return (
+                  <div key={memberId} className="flex items-center gap-3 group">
+                    <div className="w-10 h-10 rounded-xl bg-stone-100 flex items-center justify-center overflow-hidden border border-stone-200 group-hover:border-stone-400 transition-colors">
+                      {isObject && member.avatar_url ? (
+                        <img src={member.avatar_url} alt={username} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      ) : (
+                        <span className="text-stone-400 font-bold text-sm">{initial}</span>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-stone-900">{username}</p>
+                      <p className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">
+                        {memberId === group.owner ? 'Admin' : 'Member'}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-bold text-stone-900">{member.username}</p>
-                    <p className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">{member.id === group.creator_id ? 'Admin' : 'Member'}</p>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

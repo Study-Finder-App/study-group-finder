@@ -33,7 +33,7 @@ class UserLogin(APIView):
                 return Response({
                     'token': token.key,
                     'user': {
-                        'user_id': user.id,
+                        'id': user.id,
                         'username': user.username,
                         'email': user.email,
                     },
@@ -59,7 +59,7 @@ class UserRegister(APIView):
             return Response({
                 'token': token.key,
                 'user': {
-                    'user_id': user.id,
+                    'id': user.id,
                     'username': user.username,
                     'email': user.email,
                 },
