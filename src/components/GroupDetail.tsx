@@ -275,25 +275,39 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
             </div>
             <div className="space-y-4">
               {members.map((member: any) => {
-                // Safely determine if member is an object or just an ID from the backend
+                // 1. Identify the data from our new Serializer format
                 const isObject = typeof member === 'object' && member !== null;
                 const username = isObject && member.username ? member.username : `User ${isObject ? member.id : member}`;
                 const initial = username[0] ? username[0].toUpperCase() : '?';
                 const memberId = isObject ? member.id : member;
+                const avatarUrl = isObject ? member.avatar_url : null;
 
                 return (
                   <div key={memberId} className="flex items-center gap-3 group">
+                    {/* AVATAR SECTION - Restored from previous fix */}
                     <div className="w-10 h-10 rounded-xl bg-stone-100 flex items-center justify-center overflow-hidden border border-stone-200 group-hover:border-stone-400 transition-colors">
-                      {isObject && member.avatar_url ? (
-                        <img src={member.avatar_url} alt={username} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      {avatarUrl ? (
+                        <img 
+                          src={avatarUrl} 
+                          alt={username} 
+                          className="w-full h-full object-cover" 
+                          referrerPolicy="no-referrer" 
+                        />
                       ) : (
                         <span className="text-stone-400 font-bold text-sm">{initial}</span>
                       )}
                     </div>
+
+                    {/* TEXT SECTION */}
                     <div>
                       <p className="text-sm font-bold text-stone-900">{username}</p>
                       <p className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">
-                        {memberId === group.owner ? 'Admin' : 'Member'}
+                        {/* ADMIN LABEL FIX: Compare username to the owner string */}
+                        {username === group.owner ? (
+                          <span className="text-rose-600 font-black">Admin</span>
+                        ) : (
+                          <span className="text-emerald-600 font-black">Member</span>
+                        )}
                       </p>
                     </div>
                   </div>

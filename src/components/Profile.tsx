@@ -104,18 +104,30 @@ export const Profile: React.FC<ProfileProps> = ({ user, onUpdate }) => {
     const fetchProfile = async () => {
       try {
         const res = await api.get('/users/my_profile/');
-        setFormData({
+        
+        // Update the local form fields
+        const profileData = {
           major: res.data.major || undefined,
           courses: res.data.courses || [],
           bio: res.data.bio || '',
           avatar_url: res.data.avatar_url || '',
+          major_name: res.data.major_name // Ensure this is included if your backend sends it
+        };
+        
+        setFormData(profileData);
+
+        // FIX: Tell the parent component about this fresh data
+        onUpdate({
+          ...user,
+          ...profileData
         });
+        
       } catch (err) {
         console.error("Couldn't refresh profile data");
       }
     };
     fetchProfile();
-  }, []);
+  }, []); // Note: Adding [user.id] here is safer if the user changes
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

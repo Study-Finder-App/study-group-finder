@@ -88,3 +88,15 @@ class ViewProfileStrictSerializer(serializers.ModelSerializer): #For viewing pub
     class Meta:
         model = UserProfiles
         fields = ['username', 'first_name', 'last_name', 'avatar_url', 'bio', 'major', 'courses']
+
+#Specific Serializer for logging in to retrieve data:
+class UserProfilesLoginSerializer(serializers.ModelSerializer):
+    username = serializers.ReadOnlyField(source='user.username')
+    id = serializers.ReadOnlyField(source='user.id')
+    major_name = serializers.ReadOnlyField(source='major.major_name')
+    first_name = serializers.ReadOnlyField(source='user.first_name') 
+    last_name = serializers.ReadOnlyField(source='user.last_name') 
+
+    class Meta:
+        model = UserProfiles
+        fields = ['id', 'username', 'first_name', 'last_name', 'avatar_url', 'bio', 'major', 'major_name', 'courses']

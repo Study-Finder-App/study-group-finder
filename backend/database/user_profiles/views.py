@@ -8,7 +8,7 @@ from rest_framework.authentication import TokenAuthentication
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from .models import UserProfiles, UserMajors, UserCourses
-from .serializers import UserRegisterSerializer, LoginSerializer, EditProfileSerializer, ViewProfileSerializer, ViewProfileStrictSerializer, UserProfilesSerializer, UserMajorsSerializer, UserCoursesSerializer
+from .serializers import UserRegisterSerializer, LoginSerializer, EditProfileSerializer, ViewProfileSerializer, ViewProfileStrictSerializer, UserProfilesSerializer, UserMajorsSerializer, UserCoursesSerializer, UserProfilesLoginSerializer
 
 # Create your views here.
 #Login and Register Views:
@@ -30,14 +30,14 @@ class UserLogin(APIView):
             
                 token, created = Token.objects.get_or_create(user=user)
 
+                profile, profile_created = UserProfiles.objects.get_or_create(user=user)
+
+                user_data = UserProfilesLoginSerializer(profile, context={'request': request}).data
+
                 return Response({
                     'token': token.key,
-                    'user': {
-                        'id': user.id,
-                        'username': user.username,
-                        'email': user.email,
-                    },
-                    }, status=status.HTTP_200_OK)
+                    'user': user_data,
+                }, status=status.HTTP_200_OK)
         
             return Response({'error': 'Invalid Credentials'}, status=status.HTTP_401_UNAUTHORIZED)
         
