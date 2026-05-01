@@ -74,10 +74,11 @@ class ViewProfileSerializer(serializers.ModelSerializer):
     email = serializers.ReadOnlyField(source='user.email')
     first_name = serializers.ReadOnlyField(source='user.first_name')
     last_name = serializers.ReadOnlyField(source='user.last_name')
+    major_name = serializers.ReadOnlyField(source='major.major_name')
 
     class Meta:
         model = UserProfiles
-        fields = ['username', 'first_name', 'last_name', 'email', 'avatar_url', 'bio', 'major', 'courses']
+        fields = ['username', 'first_name', 'last_name', 'email', 'avatar_url', 'bio', 'major', 'major_name', 'courses']
 
 class ViewProfileStrictSerializer(serializers.ModelSerializer): #For viewing public profiles.
 
