@@ -284,7 +284,7 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
 
                 return (
                   <div key={memberId} className="flex items-center gap-3 group">
-                    {/* AVATAR SECTION - Restored from previous fix */}
+                    {/* AVATAR SECTION */}
                     <div className="w-10 h-10 rounded-xl bg-stone-100 flex items-center justify-center overflow-hidden border border-stone-200 group-hover:border-stone-400 transition-colors">
                       {avatarUrl ? (
                         <img 
@@ -304,7 +304,7 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
                       <p className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">
                         {/* ADMIN LABEL FIX: Compare username to the owner string */}
                         {username === group.owner ? (
-                          <span className="text-rose-600 font-black">Admin</span>
+                          <span className="text-rose-600 font-black">Owner</span>
                         ) : (
                           <span className="text-emerald-600 font-black">Member</span>
                         )}
