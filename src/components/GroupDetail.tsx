@@ -31,7 +31,6 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
       const groupRes = await api.get(`/studygroups/studygroup_list/${groupId}/`);
       setGroup(groupRes.data);
       
-      // Check multiple common keys to find the member list
       const memberList =  
         groupRes.data.members || 
         [];
@@ -40,13 +39,11 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
       
       const msgRes = await api.get(`/messages/studygroup_list/messages/${groupId}/`);
       
-      // Fix: Your current code has a small logic error here
-      // You check msgRes.data but then always set msgRes.data.results
       const messageData = Array.isArray(msgRes.data) 
         ? msgRes.data 
         : (msgRes.data.results || []);
 
-      setMessages(messageData); // Use the variable we just checked!
+      setMessages(messageData);
 
       // Check membership using IDs
       setIsMember(memberList.some((m: User) => m.id === user.id));
@@ -61,27 +58,59 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
   useEffect(() => {
     fetchData();
 
-    // Point this to your Django Channels route (e.g., /ws/chat/groupId/)
+    const token = localStorage.getItem('token'); // Retrieve your DRF token
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    // Use the backend host (usually localhost:8000 in dev)
-    const socket = new WebSocket(`${protocol}//localhost:8000/ws/chat/${groupId}/`);
+    
+    // Append the token as a query parameter so our new Middleware can read it
+    const socket = new WebSocket(`${protocol}//localhost:8000/ws/chat/${groupId}/?token=${token}`);
+
     ws.current = socket;
 
     socket.onopen = () => {
-      // Send the join event with the UUID
-      socket.send(JSON.stringify({ 
-        type: 'join', 
-        userId: user.id, 
-        groupId: groupId 
-      }));
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ 
+          type: 'join', 
+          userId: user.id, 
+          groupId: groupId 
+        }));
+        console.log("WebSocket connected successfully");
+      }
+    };
+
+    socket.onerror = (error) => {
+      console.error("WebSocket error observed:", error);
+    };
+
+    socket.onclose = (event) => {
+      console.log("WebSocket closed with code:", event.code);
     };
 
     socket.onmessage = (event) => {
       const data = JSON.parse(event.data);
+      
       if (data.type === 'chat') {
-        setMessages((prev) => [...prev, data.message]);
-        if (data.message.userId !== user.id) {
-          showNotification(`New message from ${data.message.username}`);
+        // Robustly find the message data whether it's nested or flat
+        const rawMsg = data.message || data; 
+        
+        const normalizedMessage = {
+          // Prioritize the sender name from the backend/socket payload
+          sender: rawMsg.sender || rawMsg.username || "anonymous",
+          content: rawMsg.content || "",
+          message_id: rawMsg.id || rawMsg.message_id || String(Date.now()),
+          time_created: rawMsg.time_created || new Date().toISOString(),
+          study_group: groupId,
+          time_updated: rawMsg.time_updated || rawMsg.time_created || new Date().toISOString()
+        };
+
+        setMessages((prev) => {
+          // Prevent duplicate messages if the API and WebSocket both trigger an update
+          const exists = prev.some(m => m.message_id === normalizedMessage.message_id);
+          if (exists) return prev;
+          return [...prev, normalizedMessage];
+        });
+        
+        if (normalizedMessage.sender !== user.username) {
+          showNotification(`New message from ${normalizedMessage.sender}`);
         }
       } else if (data.type === 'whiteboard') {
         setShapes(data.shapes);
@@ -93,6 +122,49 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
     };
   }, [groupId]);
 
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMessage.trim()) return;
+
+    const messageContent = newMessage;
+    setNewMessage(''); 
+
+    try {
+      const res = await api.post(`/messages/studygroup_list/messages/${groupId}/`, {
+        content: messageContent,
+        study_group: groupId 
+      });
+
+      // ONLY try to send via WebSocket if it is OPEN
+      if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+        ws.current.send(JSON.stringify({
+          type: 'chat',
+          groupId,
+          userId: user.id,
+          content: res.data.content,
+          sender: res.data.sender || user.username, // Use the DB response name
+          time_created: res.data.time_created,
+          message_id: res.data.id
+        }));
+      } else {
+        console.warn("WebSocket is not open. Message saved to DB, but real-time broadcast failed.");
+        // Option: Manually update state here if the socket is down so the user sees their own message
+        const localMsg = {
+          ...res.data,
+          sender: user.username,
+          message_id: res.data.id || Date.now(),
+          time_created: res.data.time_created || new Date().toISOString()
+        };
+        setMessages(prev => [...prev, localMsg]);
+      }
+
+    } catch (error) {
+      console.error("Failed to save message:", error);
+      showNotification("Failed to send message.");
+    }
+  };
+
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, activeTab]);
@@ -100,19 +172,6 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
   const showNotification = (msg: string) => {
     setNotification(msg);
     setTimeout(() => setNotification(null), 3000);
-  };
-
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMessage.trim() || !ws.current) return;
-
-    ws.current.send(JSON.stringify({
-      type: 'chat',
-      groupId,
-      userId: user.id,
-      content: newMessage
-    }));
-    setNewMessage('');
   };
 
   const handleShapesChange = (newShapes: WhiteboardShape[]) => {
@@ -128,12 +187,10 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
 
   const handleJoin = async () => {
     try {
-      // Points to your @action(detail=True, methods=['post']) join endpoint
       const res = await api.post(`/studygroups/studygroup_list/${groupId}/join/`);
       
       if (res.status === 200 || res.status === 201) {
         setIsMember(true);
-        // Refresh everything to get the updated member list from the server
         fetchData(); 
         showNotification("Joined group successfully!");
       }
@@ -208,27 +265,31 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
             {activeTab === 'chat' ? (
               <div className="flex flex-col h-full">
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                  {messages.map((msg: any) => (
-                    /* 1. Use message_id for the key. 2. Compare msg.sender to user.username for alignment */
-                    <div key={msg.message_id} className={`flex flex-col ${msg.sender === user.username ? 'items-end' : 'items-start'}`}>
-                      
-                      <div className="flex items-center gap-2 mb-1 px-1">
-                        {/* 3. Use msg.sender instead of msg.username */}
-                        <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">{msg.sender}</span>
+                  {messages.map((msg: any) => {
+                    // Check if the sender matches either the logged-in username OR their user ID
+                    const isMyMessage = msg.sender === user.username || msg.sender === user.id;
+
+                    return (
+                      <div key={msg.message_id} className={`flex flex-col ${isMyMessage ? 'items-end' : 'items-start'}`}>
                         
-                        {/* 4. Use msg.time_created instead of msg.timestamp */}
-                        <span className="text-[10px] text-stone-300">
-                          {new Date(msg.time_created).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </div>
+                        <div className="flex items-center gap-2 mb-1 px-1">
+                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">{msg.sender}</span>
+                          <span className="text-[10px] text-stone-300">
+                            {new Date(msg.time_created).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
 
-                      {/* 5. Compare msg.sender to user.username for the bubble styling */}
-                      <div className={`max-w-[80%] px-4 py-3 rounded-2xl text-sm font-medium ${msg.sender === user.username ? 'bg-stone-900 text-white rounded-tr-none' : 'bg-stone-100 text-stone-800 rounded-tl-none'}`}>
-                        {msg.content}
-                      </div>
+                        <div className={`max-w-[80%] px-4 py-3 rounded-2xl text-sm font-medium break-words ${
+                          isMyMessage 
+                            ? 'bg-stone-900 text-white rounded-tr-none' 
+                            : 'bg-stone-100 text-stone-800 rounded-tl-none'
+                        }`}>
+                          {msg.content}
+                        </div>
 
-                    </div>
-                  ))}
+                      </div>
+                    );
+                  })}
                   <div ref={chatEndRef} />
                 </div>
                 {isMember ? (
@@ -275,7 +336,6 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
             </div>
             <div className="space-y-4">
               {members.map((member: any) => {
-                // 1. Identify the data from our new Serializer format
                 const isObject = typeof member === 'object' && member !== null;
                 const username = isObject && member.username ? member.username : `User ${isObject ? member.id : member}`;
                 const initial = username[0] ? username[0].toUpperCase() : '?';
@@ -302,7 +362,7 @@ export const GroupDetail: React.FC<GroupDetailProps> = ({ groupId, user, onBack 
                     <div>
                       <p className="text-sm font-bold text-stone-900">{username}</p>
                       <p className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">
-                        {/* ADMIN LABEL FIX: Compare username to the owner string */}
+                        {/* ADMIN LABEL FIX */}
                         {username === group.owner ? (
                           <span className="text-rose-600 font-black">Owner</span>
                         ) : (
