@@ -6,7 +6,7 @@ from django.db import models
 class User(AbstractUser):
     #Overrides auto generated django user ids with a uuid instead of integers.
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    email = models.EmailField(unique=True, blank=True)
+    email = models.EmailField(unique=True, null=True, blank=True)
     
     groups = models.ManyToManyField(
         'auth.Group',

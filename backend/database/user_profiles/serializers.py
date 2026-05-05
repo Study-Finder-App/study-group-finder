@@ -44,13 +44,23 @@ class UserRegisterSerializer(serializers.ModelSerializer):
         }
     
     def create(self, validated_data):
+
+        email_val = validated_data.get('email')
+        if not email_val:
+            email_val = None
+
         user = User.objects.create_user( #Creates user after validated data is passed
             first_name=validated_data.get('first_name', ''),
             last_name=validated_data.get('last_name', ''),
-            email=validated_data.get('email', ''),
+            email=email_val,
             username=validated_data['username'],
             password=validated_data['password'],
         )
+
+        if not user.email:
+            user.email = None
+            user.save(update_fields=['email'])
+
         return user
     
 #Login Serialzier:

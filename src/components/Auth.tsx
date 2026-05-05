@@ -28,7 +28,20 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
       onLogin(user);
 
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Login failed. Check your credentials.');
+      const responseData = err.response?.data;
+
+      if (responseData?.error) {
+        setError(responseData.error);
+      } else if (responseData && typeof responseData === 'object') {
+        const firstErrorKey = Object.keys(responseData)[0];
+        const firstErrorValue = responseData[firstErrorKey];
+        
+        const errorMessage = Array.isArray(firstErrorValue) ? firstErrorValue[0] : firstErrorValue;
+        
+        setError(`${firstErrorKey}: ${errorMessage}`);
+      } else {
+        setError(isLogin ? 'Login failed. Check your credentials.' : 'Registration failed. Please try a different username.');
+      }
     } finally {
       setLoading(false);
     }
