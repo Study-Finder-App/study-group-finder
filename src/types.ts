@@ -1,26 +1,27 @@
 export interface User {
   id: string;
   username: string;
-  major?: string;
-  courses?: string;
+  major?: number | null;
+  major_name?: string;
+  courses?: number[];
   bio?: string;
   avatar_url?: string;
 }
 
 export interface Group {
-  id: string;
-  name: string;
+  study_group_id: string;
+  title: string;
   description: string;
-  creator_id: string;
+  owner: string;
 }
 
 export interface Message {
-  id: string;
-  group_id: string;
-  user_id: string;
-  username: string;
+  message_id: string;
+  sender: string;
+  study_group: string;
+  time_created: string;
+  time_updated: string;
   content: string;
-  timestamp: string;
 }
 
 export interface WhiteboardShape {

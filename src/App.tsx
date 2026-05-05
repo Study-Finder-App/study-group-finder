@@ -89,7 +89,13 @@ export default function App() {
   };
 
   return (
-    <Layout user={user} onLogout={() => setUser(null)} setView={setView} currentView={view}>
+    <Layout 
+      user={user} 
+      onLogout={() => {
+        setUser(null);
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+      }} setView={setView} currentView={view}>
       <AnimatePresence mode="wait">
         <motion.div
           key={view + (selectedGroupId || '')}

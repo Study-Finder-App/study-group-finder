@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { User } from '../types';
 import { motion } from 'framer-motion';
+import api from '../api';
 
 interface AuthProps {
   onLogin: (user: User) => void;
@@ -18,21 +19,29 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
     setError('');
     setLoading(true);
 
-    const endpoint = isLogin ? '/api/auth/login' : '/api/auth/signup';
+    const endpoint = isLogin ? '/users/login/' : '/users/register/'; 
+
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        onLogin(data.user);
+      const res = await api.post(endpoint, { username, password });
+      const { token, user } = res.data;
+      localStorage.setItem('token', token);
+      onLogin(user);
+
+    } catch (err: any) {
+      const responseData = err.response?.data;
+
+      if (responseData?.error) {
+        setError(responseData.error);
+      } else if (responseData && typeof responseData === 'object') {
+        const firstErrorKey = Object.keys(responseData)[0];
+        const firstErrorValue = responseData[firstErrorKey];
+        
+        const errorMessage = Array.isArray(firstErrorValue) ? firstErrorValue[0] : firstErrorValue;
+        
+        setError(`${firstErrorKey}: ${errorMessage}`);
       } else {
-        setError(data.error);
+        setError(isLogin ? 'Login failed. Check your credentials.' : 'Registration failed. Please try a different username.');
       }
-    } catch (err) {
-      setError('Something went wrong');
     } finally {
       setLoading(false);
     }

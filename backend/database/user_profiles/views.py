@@ -4,10 +4,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.authtoken.models import Token
 from django.contrib.auth import authenticate, get_user_model
+from rest_framework.authentication import TokenAuthentication
 from django.db.models.signals import post_save
 from django.dispatch import receiver
-from .models import UserProfiles
-from .serializers import UserRegisterSerializer, LoginSerializer, EditProfileSerializer, ViewProfileSerializer, ViewProfileStrictSerializer, UserProfilesSerializer
+from .models import UserProfiles, UserMajors, UserCourses
+from .serializers import UserRegisterSerializer, LoginSerializer, EditProfileSerializer, ViewProfileSerializer, ViewProfileStrictSerializer, UserProfilesSerializer, UserMajorsSerializer, UserCoursesSerializer, UserProfilesLoginSerializer
 
 # Create your views here.
 #Login and Register Views:
@@ -29,12 +30,14 @@ class UserLogin(APIView):
             
                 token, created = Token.objects.get_or_create(user=user)
 
+                profile, profile_created = UserProfiles.objects.get_or_create(user=user)
+
+                user_data = UserProfilesLoginSerializer(profile, context={'request': request}).data
+
                 return Response({
                     'token': token.key,
-                    'user_id': user.id,
-                    'username': user.username,
-                    'email': user.email,
-                    }, status=status.HTTP_200_OK)
+                    'user': user_data,
+                }, status=status.HTTP_200_OK)
         
             return Response({'error': 'Invalid Credentials'}, status=status.HTTP_401_UNAUTHORIZED)
         
@@ -55,9 +58,11 @@ class UserRegister(APIView):
 
             return Response({
                 'token': token.key,
-                'user_id': user.id,
-                'username': user.username,
-                'email': user.email,
+                'user': {
+                    'id': user.id,
+                    'username': user.username,
+                    'email': user.email,
+                },
             }, status=status.HTTP_201_CREATED)
         
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -119,9 +124,20 @@ class SearchProfiles(generics.ListAPIView):
     queryset = UserProfiles.objects.all()
 
     filter_backends = [filters.SearchFilter]
-    search_fields = ['user__username', 'student_major__major_name', 'student_classes__course_title']
+    search_fields = ['user__username', 'major__major_name', 'courses__course_title']
 
     def get_queryset(self):
         queryset = super().get_queryset()
         return queryset.exclude(user=self.request.user)
 
+#List Majors:
+class MajorsList(generics.ListAPIView):
+    permission_classes = [permissions.AllowAny]
+    serializer_class = UserMajorsSerializer
+    queryset = UserMajors.objects.all()
+
+#List Courses:
+class CoursesList(generics.ListAPIView):
+    permission_classes = [permissions.AllowAny]
+    serializer_class = UserCoursesSerializer
+    queryset = UserCourses.objects.all()
