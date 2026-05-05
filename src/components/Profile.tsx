@@ -127,7 +127,7 @@ export const Profile: React.FC<ProfileProps> = ({ user, onUpdate }) => {
       }
     };
     fetchProfile();
-  }, []); // Note: Adding [user.id] here is safer if the user changes
+  }, []); 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
